@@ -231,18 +231,14 @@ def indices():
             layout(file,name,section_id,section(name,sub,timeline(group)))
         layout(section_id+'.html',title,section_id,section(title,f'共 {len(groups)} 个{label}',f'<div class="all-{kind}">{bits}</div>'))
 def about():
-    browse='<p>可以从<a href="tags.html">标签</a>里挑个感兴趣的话题，也可以沿着<a href="archive.html">时间线</a>读下去。</p>' if posts else ''
-    current='<p class="sample-note">本站正在试刊，标为“示例文章”的文字和所附日期用于展示排版。</p>' if any(p['sample'] for p in posts) else ''
+    motto='May I learn from many fields, and may no effort be in vain.'
     content=f'''<article class="panel article about"><div class="copy">
      <img class="avatar" alt="读书的白熊" src="assets/bear.webp" width="112" height="112">
-     <header><h1>关于我</h1></header><div class="prose">
-     <p>你好，我是 {AUTHOR}。欢迎来读我的手记。</p>
-     <p>我喜欢读法律，也读闲书。读到一个案子，常会想，如果只换掉其中一个事实，原来的推理还能走到哪一步？</p>
-     {browse}
-     <p class="signature">{AUTHOR} <span><a rel="noreferrer" href="https://github.com/{HANDLE}">@{HANDLE}</a></span></p>
-     {current}
+     <header><h1>关于我</h1></header><div class="prose" lang="en">
+     <p style="text-align:center;text-wrap:balance;max-width:30ch;margin-inline:auto;font:clamp(1.12rem,2vw,1.5rem)/1.65 Georgia,serif">{e(motto)}</p>
+     <p class="signature" style="text-align:center">{AUTHOR} <span><a rel="noreferrer" href="https://github.com/{HANDLE}">@{HANDLE}</a></span></p>
      </div></div></article>'''
-    layout('about.html','关于我','about',content)
+    layout('about.html','关于我','about',content,summary=motto)
 home()
 for i,p in enumerate(posts): article(p,i)
 indices()
