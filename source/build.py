@@ -16,6 +16,9 @@ HANDLE='kim-zt'
 COVER='<img class="cover" width="2172" height="724" src="assets/west-lake.webp" fetchpriority="high" alt="夏日的西湖，柳枝下的小船与远山上的塔">'
 PAGE_SIZE=5
 SECTIONS={'法律':'law','语言':'languages','自然科学':'science','日记随笔':'journal'}
+SUBSECTIONS={'语言':{'英语':'english','日语':'japanese','粤语':'cantonese'}}
+PARENT={name:parent for parent,children in SUBSECTIONS.items() for name in children}
+CATEGORY_SLUGS={**SECTIONS, **{name:slug for children in SUBSECTIONS.values() for name,slug in children.items()}}
 
 # Each post starts with the plain text header described in README.md.
 def parse_post(f):
@@ -23,25 +26,26 @@ def parse_post(f):
     meta = {k.strip():v.strip() for k,v in (ln.split(':',1) for ln in header.splitlines())}
     assert re.fullmatch('[a-z0-9-]+',f.stem)
     date.fromisoformat(meta['日期'])
-    return dict(slug=f.stem,url='post-'+f.stem+'.html',title=meta['标题'],date=meta['日期'],
+    return dict(slug=f.stem,url='post-'+f.stem+'.html',title=meta['标题'],date=meta['日期'],parent=PARENT.get(meta['分类']),
         cat=meta['分类'],tags=list(dict.fromkeys(meta['标签'].split())),pin=meta.get('置顶')=='是',
         sample=meta.get('样稿')=='是',intro=raw.split('\n\n',1)[0],raw=raw)
 
 posts = sorted((parse_post(f) for f in sorted((HERE/'posts').glob('*.md'))),
                key=lambda x:x['date'],reverse=True)
 categories = Counter(dict.fromkeys(SECTIONS,0))
-categories.update(x['cat'] for x in posts)
+categories.update(x['parent'] or x['cat'] for x in posts)
+subcounts=Counter(x['cat'] for x in posts if x['parent'])
 tags = Counter(t for x in posts for t in x['tags'])
 def group_link(kind, name):
     # Use stable ASCII filenames for all hosting providers.
-    if kind=='category' and name in SECTIONS:
-        return SECTIONS[name]+'.html'
+    if kind=='category' and name in CATEGORY_SLUGS:
+        return CATEGORY_SLUGS[name]+'.html'
     return kind+'-'+name.encode('utf-8').hex()+'.html'
 
 (PUBLIC/'.nojekyll').touch()
 
 # Match each HTML page to the exact local assets used in this build.
-search=[{k:v for k,v in p.items() if k in ('title','raw','cat','date','tags','url','sample')} for p in posts]
+search=[{k:v for k,v in p.items() if k in ('title','raw','cat','date','tags','url','sample') or (k=='parent' and v)} for p in posts]
 (PUBLIC/'assets'/'search-index.js').write_text('const articles='+json.dumps(search,ensure_ascii=False)+';\n',encoding='utf-8')
 def asset(name):
     path='assets/'+name
@@ -93,6 +97,8 @@ def sidebar(active,heads):
             items+='<div class="subnav" role="group" aria-label="文章栏目">'
             for name,slug in SECTIONS.items():
                 current=' aria-current="page"' if active==slug else ''
+                if active in SUBSECTIONS.get(name,{}).values():
+                    current=' aria-current="location"'
                 items+=f'<a href="{slug}.html"{current}>{e(name)}</a>'
             items+='</div>'
     toc=''
@@ -156,8 +162,10 @@ def layout(file,title,active,content,heads=(),summary='Kim ZT 的个人博客，
 def meta(p):
     bits=[]
     if p['pin']: bits.append(f'<span class="pinned">{icon("pin")}置顶</span>')
+    path=[p['parent'],p['cat']] if p['parent'] else [p['cat']]
+    category=' / '.join(f'<a href="{group_link("category",name)}">{e(name)}</a>' for name in path)
     bits.extend([f'<time datetime="{p["date"]}">{icon("calendar")}{p["date"]}</time>',
-                 f'<a href="{group_link("category",p["cat"])}">{icon("folder")}{e(p["cat"])}</a>'])
+                 f'<span>{icon("folder")}{category}</span>'])
     if p['sample']: bits.append('<span>示例</span>')
     return '<div class="meta">'+''.join(bits)+'</div>'
 def heading(p,full=False):
@@ -232,6 +240,27 @@ def timeline(group):
             html+=f'''<a href="{p['url']}"><time datetime="{p['date']}">{p['date'][5:]}</time><span>{e(p['title'])}</span>{label}</a>'''
     return html+'</div>'
 
+def subsection_nav(parent,active=None):
+    links=''
+    for name,slug in SUBSECTIONS[parent].items():
+        current=' aria-current="page"' if active==name else ''
+        links+=f'<a href="{slug}.html"{current}>{e(name)}<span>{subcounts[name]}</span></a>'
+    return f'<nav class="subsections" aria-label="{e(parent)}子栏目">{links}</nav>'
+
+def nested_pages(parent,group):
+    parent_link=f'<a href="{SECTIONS[parent]}.html">{e(parent)}</a>'
+    for name in [parent,*SUBSECTIONS[parent]]:
+        child=name!=parent
+        articles=[p for p in group if p['cat']==name] if child else group
+        sub='<a href="categories.html">全部分类</a>'
+        if child:
+            sub+=' / '+parent_link
+        if articles:
+            sub+=f' · {len(articles)} 篇文章'
+        body=subsection_nav(parent,name)
+        body+=timeline(articles) if articles else '<p class="empty-list">暂时还没有文章。</p>'
+        layout(group_link('category',name),name,CATEGORY_SLUGS[name],section(name,sub,body))
+
 def indices():
     def empty(title):
         return section(title,'暂时还没有文章。','<a class="more" href="index.html">回到首页</a>')
@@ -245,10 +274,15 @@ def indices():
         entries=groups.items() if kind=='category' else groups.most_common()
         for name,num in entries:
             file=group_link(kind,name)
-            group=[p for p in posts if (p['cat']==name if kind=='category' else name in p['tags'])]
+            group=[p for p in posts if ((p['parent'] or p['cat'])==name if kind=='category' else name in p['tags'])]
             active=SECTIONS.get(name,section_id) if kind=='category' else section_id
             symbol=icon(SECTIONS.get(name,'folder')) if kind=='category' else '# '
-            bits+=f'<a href="{file}">{symbol}{e(name)}<span>{num}</span></a>'
+            entry=f'<a href="{file}">{symbol}{e(name)}<span>{num}</span></a>'
+            if kind=='category' and name in SUBSECTIONS:
+                bits+=f'<div class="category-group">{entry}{subsection_nav(name)}</div>'
+                nested_pages(name,group)
+                continue
+            bits+=entry
             if group:
                 sub=f'<a href="{section_id}.html">全部{label}</a> · {num} 篇文章'
                 inner=section(name,sub,timeline(group))

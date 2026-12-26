@@ -123,9 +123,19 @@ blockquote{margin:1.6em 0;padding:14px 22px;background:var(--soft);border-left:3
 .subtitle{margin-top:9px;font-size:.95rem;color:var(--muted)}
 .listing header{margin-bottom:45px}
 .all-category{max-width:510px;margin:0 auto 25px}
-.all-category a{display:flex;gap:14px;align-items:center;font-size:1.0625rem;border-bottom:1px dashed var(--line);padding:15px 8px}
+.all-category>a,.category-group{border-bottom:1px dashed var(--line)}
+.all-category>a,.category-group>a{display:flex;gap:14px;align-items:center;font-size:1.0625rem;padding:15px 8px}
 .all-category a .ico{color:var(--accent)}
-.all-category span{margin-left:auto;font-size:.92rem;color:var(--muted)}
+.all-category>a span,.category-group>a span{margin-left:auto;font-size:.92rem;color:var(--muted)}
+.subsections{display:flex;align-items:center;flex-wrap:wrap;max-width:510px;margin:0 auto 32px;padding:5px;gap:4px;background:var(--soft);border-radius:6px}
+.subsections a{display:flex;align-items:center;justify-content:center;flex:1 0 4em;gap:9px;min-height:44px;border-radius:4px;color:var(--head)}
+.subsections span{font-size:.83rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+.subsections a:hover,.subsections a[aria-current]{color:var(--accent);background:var(--paper);box-shadow:var(--shadow)}
+.subsections a[aria-current]{font-weight:600}
+.category-group .subsections{margin:-9px 0 9px 33px;padding:0 0 0 6px;background:none;border-left:1px solid var(--line);border-radius:0}
+.category-group .subsections a{flex:0 0 auto;padding:0 clamp(5px,1.8vw,15px);font-size:.92rem;min-height:40px;gap:7px;color:var(--accent)}
+.category-group .subsections a:hover{background:var(--tint);box-shadow:none}
+.empty-list{text-align:center;color:var(--muted);font-size:.95rem;margin:46px 0}
 .all-tag{max-width:630px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:18px 16px;margin:auto}
 .all-tag a{display:inline-flex;gap:12px;align-items:baseline;color:var(--accent);background:var(--soft);padding:7px 14px;border-radius:4px}
 .all-tag a:hover{background:var(--tint);box-shadow:inset 0 0 0 1px var(--accent)}

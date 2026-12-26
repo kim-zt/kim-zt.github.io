@@ -68,7 +68,7 @@ function search(){
   }
   const terms=query.value.trim().toLowerCase().split(/\s+/u).filter(Boolean);
   const matches=corpus.filter(p=>{
-    const index=[p.title,p.cat,p.date,...p.tags,p.body].join(' ').toLowerCase();
+    const index=[p.title,p.parent,p.cat,p.date,...p.tags,p.body].join(' ').toLowerCase();
     return terms.every(t=>index.includes(t));
   });
   statusLine.textContent=terms.length?(matches.length?'找到 '+matches.length+' 篇文章':'没有找到相关文章，试试更短的关键词。'):'全部文章';
