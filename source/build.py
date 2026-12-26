@@ -15,6 +15,7 @@ AUTHOR='Kim ZT'
 HANDLE='kim-zt'
 COVER='<img class="cover" width="2172" height="724" src="assets/west-lake.webp" fetchpriority="high" alt="夏日的西湖，柳枝下的小船与远山上的塔">'
 PAGE_SIZE=5
+SECTIONS={'法律':'law','语言':'languages','自然科学':'science','日记随笔':'journal'}
 
 # Each post starts with the plain text header described in README.md.
 def parse_post(f):
@@ -28,10 +29,13 @@ def parse_post(f):
 
 posts = sorted((parse_post(f) for f in sorted((HERE/'posts').glob('*.md'))),
                key=lambda x:x['date'],reverse=True)
-categories = Counter(x['cat'] for x in posts)
+categories = Counter(dict.fromkeys(SECTIONS,0))
+categories.update(x['cat'] for x in posts)
 tags = Counter(t for x in posts for t in x['tags'])
 def group_link(kind, name):
     # Use stable ASCII filenames for all hosting providers.
+    if kind=='category' and name in SECTIONS:
+        return SECTIONS[name]+'.html'
     return kind+'-'+name.encode('utf-8').hex()+'.html'
 
 (PUBLIC/'.nojekyll').touch()
@@ -44,6 +48,10 @@ def asset(name):
     return path+'?v='+sha256((PUBLIC/path).read_bytes()).hexdigest()[:12]
 
 icons={
+'law':'<path d="M12 3v17M6.5 21h11M3 7l9-2 9 2M5.5 7l-3 7h6l-3-7zm13 0-3 7h6l-3-7z"/><path d="M2.5 14q3 5 6 0m7 0q3 5 6 0"/>',
+'languages':'<path d="M2 5h12M8 2v3m3.5 0C10 11 7 14 2 16M5 9c1.2 2.4 3 4.2 5.8 5.7M12 21l5-12 5 12m-8.4-4h6.8"/>',
+'science':'<circle cx="12" cy="12" r="1.4" fill="currentColor"/><ellipse cx="12" cy="12" rx="10.7" ry="4.1" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="10.7" ry="4.1" transform="rotate(-45 12 12)"/>',
+'journal':'<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 7h4m-4 5h4m-4 5h4m4-10h5m-5 4h4"/>',
 'home':'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
 'tag':'<path d="M3 4a1 1 0 0 1 1-1h7.7a2 2 0 0 1 1.45.62l7.4 7.4a2 2 0 0 1 0 2.83l-6.7 6.7a2 2 0 0 1-2.83 0l-7.4-7.4A2 2 0 0 1 3 11.7z"/><circle cx="7.9" cy="7.9" r="1.3"/>',
 'grid':'<rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/>',
@@ -81,13 +89,19 @@ def sidebar(active,heads):
     for key,ico,label in navlinks:
         current=' aria-current="page"' if active==key else ''
         items+=f'<a href="{key}.html"{current}>{icon(ico)}{label}</a>'
+        if key=='categories':
+            items+='<div class="subnav" role="group" aria-label="文章栏目">'
+            for name,slug in SECTIONS.items():
+                current=' aria-current="page"' if active==slug else ''
+                items+=f'<a href="{slug}.html"{current}>{e(name)}</a>'
+            items+='</div>'
     toc=''
     if heads:
         links=''.join(f'<a href="#sec-{n}">{e(name)}</a>' for n,name in enumerate(heads,1))
         toc=f'<aside class="panel toc"><strong>{icon("list")}文章目录</strong>{links}</aside>'
     return f'''<aside class="sidebar" aria-label="博客侧栏">
     <div class="panel navigation">
-     <div class="brand"><a class="name" href="index.html">{BLOG}<small>法学 · 阅读 · 随笔</small></a>
+     <div class="brand"><a class="name" href="index.html">{BLOG}<small>法律 · 语言 · 科学 · 随笔</small></a>
        <div class="mobile-tools">
        <button class="search-open" aria-label="搜索文章">{icon('search')}</button>
        <button class="theme" aria-label="夜间模式">{icon('moon')}{icon('sun')}</button>
@@ -99,7 +113,7 @@ def sidebar(active,heads):
     <div class="keep">{toc}{profile()}</div>
     </aside>'''
 
-def layout(file,title,active,content,heads=(),summary='读法律，也读闲书。Kim ZT 的个人博客，记录法律、阅读、音乐与日常。'):
+def layout(file,title,active,content,heads=(),summary='Kim ZT 的个人博客，记录法律、语言、自然科学与日记随笔。'):
     doc_title=e(title)+' · '+BLOG if title else BLOG
     fallback='<base href="/"><meta name="robots" content="noindex">' if file=='404.html' else ''
     result=f'''<!doctype html>
@@ -163,16 +177,19 @@ def page_url(i):
     return 'index.html' if i==1 else 'page-'+str(i)+'.html'
 def home():
     ordered=sorted(posts,key=lambda p:not p['pin'])
+    links=''.join(f'<a href="{slug}.html">{icon(slug)}{e(name)}</a>' for name,slug in SECTIONS.items())
+    shortcuts=f'<nav class="columns" aria-label="浏览栏目">{links}</nav>'
     if not ordered:
         welcome=f'''<section class="panel feature">{COVER}
         <div class="copy"><header><h1>你好，我是 {AUTHOR}</h1></header>
-        <p class="intro">这里记录法律、阅读与日常。</p>
+        {shortcuts}
         <a class="more" href="about.html">关于我</a></div></section>'''
         layout('index.html','','index',welcome)
         return
     pages=[ordered[i:i+PAGE_SIZE] for i in range(0,len(posts),PAGE_SIZE)]
     for i,group in enumerate(pages,1):
-        content='<h1 class="sr">'+BLOG+'</h1>'+''.join(summary_card(p, i==1 and j==0) for j,p in enumerate(group))
+        content='<h1 class="sr">'+BLOG+'</h1><div class="panel topics">'+shortcuts+'</div>'
+        content+=''.join(summary_card(p, i==1 and j==0) for j,p in enumerate(group))
         if len(pages)>1:
             links=''.join(f'<a href="{page_url(n)}"'+(' aria-current="page"' if n==i else '')+f'>{n}</a>' for n in range(1,len(pages)+1))
             content+=f'<nav class="pages" aria-label="文章分页">{links}</nav>'
@@ -216,19 +233,28 @@ def timeline(group):
     return html+'</div>'
 
 def indices():
-    if not posts:
-        for key,title in [('archive','时间归档'),('categories','文章分类'),('tags','标签集合')]:
-            layout(key+'.html',title,key,section(title,'暂时还没有文章。','<a class="more" href="index.html">回到首页</a>'))
-        return
-    layout('archive.html','时间归档','archive',section('时间归档',f'共 {len(posts)} 篇文章',timeline(posts)))
+    def empty(title):
+        return section(title,'暂时还没有文章。','<a class="more" href="index.html">回到首页</a>')
+    archive=section('时间归档',f'共 {len(posts)} 篇文章',timeline(posts)) if posts else empty('时间归档')
+    layout('archive.html','时间归档','archive',archive)
     for kind,section_id,title,groups,label in [('category','categories','文章分类',categories,'分类'),('tag','tags','标签集合',tags,'标签')]:
+        if not groups:
+            layout(section_id+'.html',title,section_id,empty(title))
+            continue
         bits=''
-        for name,num in groups.most_common():
+        entries=groups.items() if kind=='category' else groups.most_common()
+        for name,num in entries:
             file=group_link(kind,name)
             group=[p for p in posts if (p['cat']==name if kind=='category' else name in p['tags'])]
-            bits+=f'<a href="{file}">{icon("folder") if kind=="category" else "# "}{e(name)}<span>{num}</span></a>'
-            sub=f'<a href="{section_id}.html">全部{label}</a> · {num} 篇文章'
-            layout(file,name,section_id,section(name,sub,timeline(group)))
+            active=SECTIONS.get(name,section_id) if kind=='category' else section_id
+            symbol=icon(SECTIONS.get(name,'folder')) if kind=='category' else '# '
+            bits+=f'<a href="{file}">{symbol}{e(name)}<span>{num}</span></a>'
+            if group:
+                sub=f'<a href="{section_id}.html">全部{label}</a> · {num} 篇文章'
+                inner=section(name,sub,timeline(group))
+            else:
+                inner=section(name,'暂时还没有文章。','<a class="more" href="categories.html">查看全部分类</a>')
+            layout(file,name,active,inner)
         layout(section_id+'.html',title,section_id,section(title,f'共 {len(groups)} 个{label}',f'<div class="all-{kind}">{bits}</div>'))
 def about():
     motto='May I learn from many fields, and may no effort be in vain.'
