@@ -3,6 +3,7 @@ from pathlib import Path
 from collections import Counter, defaultdict
 from html import escape as e
 from datetime import date
+from hashlib import sha256
 import json, re
 
 HERE = Path(__file__).resolve().parent
@@ -34,6 +35,13 @@ def group_link(kind, name):
     return kind+'-'+name.encode('utf-8').hex()+'.html'
 
 (PUBLIC/'.nojekyll').touch()
+
+# Match each HTML page to the exact local assets used in this build.
+search=[{k:v for k,v in p.items() if k in ('title','raw','cat','date','tags','url','sample')} for p in posts]
+(PUBLIC/'assets'/'search-index.js').write_text('const articles='+json.dumps(search,ensure_ascii=False)+';\n',encoding='utf-8')
+def asset(name):
+    path='assets/'+name
+    return path+'?v='+sha256((PUBLIC/path).read_bytes()).hexdigest()[:12]
 
 icons={
 'home':'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -108,9 +116,9 @@ def layout(file,title,active,content,heads=(),summary='读法律，也读闲书�
 <meta name="theme-color" content="#225f9f">
 <link rel="icon" href="assets/favicon.png">
 <script>try{{if(localStorage.getItem('journal-color')==='dark')document.documentElement.dataset.theme='dark'}}catch{{}}</script>
-<link rel="stylesheet" href="assets/blog.css">
-<script defer src="assets/search-index.js"></script>
-<script defer src="assets/blog.js"></script>
+<link rel="stylesheet" href="{asset('blog.css')}">
+<script defer src="{asset('search-index.js')}"></script>
+<script defer src="{asset('blog.js')}"></script>
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
@@ -244,8 +252,6 @@ layout('404.html','找不到这一页','','''<article class="panel article about
 <header><h1>404 · 找不到这一页</h1></header><div class="prose">
 <p>这篇文章可能换了地址。试试搜索标题，或到<a href="archive.html">时间归档</a>里找找。</p>
 <p><a href="index.html">回到首页</a></p></div></div></article>''')
-search=[{k:v for k,v in p.items() if k in ('title','raw','cat','date','tags','url','sample')} for p in posts]
-(PUBLIC/'assets'/'search-index.js').write_text('const articles='+json.dumps(search,ensure_ascii=False)+';\n',encoding='utf-8')
 # Only retire pages that came from this generator.
 for old in PUBLIC.glob('*.html'):
     if old.name not in generated and old.read_bytes().startswith(('<!doctype html>\n'+MARKER).encode()):
