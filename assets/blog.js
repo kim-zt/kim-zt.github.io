@@ -61,6 +61,11 @@ function highlight(container,text,terms){
   text.split(regex).forEach((p,i)=>container.append(i%2?node('mark',p):p));
 }
 function search(){
+  if(!corpus.length){
+    results.replaceChildren();
+    statusLine.textContent='暂时还没有文章。';
+    return;
+  }
   const terms=query.value.trim().toLowerCase().split(/\s+/u).filter(Boolean);
   const matches=corpus.filter(p=>{
     const index=[p.title,p.cat,p.date,...p.tags,p.body].join(' ').toLowerCase();

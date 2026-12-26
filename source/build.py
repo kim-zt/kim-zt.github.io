@@ -15,7 +15,7 @@ HANDLE='kim-zt'
 COVER='<img class="cover" width="2172" height="724" src="assets/west-lake.webp" fetchpriority="high" alt="夏日的西湖，柳枝下的小船与远山上的塔">'
 PAGE_SIZE=5
 
-# New posts use the same plain text header as posts/company.md.
+# Each post starts with the plain text header described in README.md.
 def parse_post(f):
     header, raw = f.read_text(encoding='utf-8').strip().split('\n\n',1)
     meta = {k.strip():v.strip() for k,v in (ln.split(':',1) for ln in header.splitlines())}
@@ -142,12 +142,9 @@ def heading(p,full=False):
     title=e(p['title'])
     name=f'<h1>{title}</h1>' if full else f'<h2><a href="{p["url"]}">{title}</a></h2>'
     return f'<header>{name}{meta(p)}</header>'
-def summary_card(p):
-    feature=p['slug']=='preface'
+def summary_card(p,feature=False):
     title=e(p['title'])
     intro=e(p['intro'])
-    if feature:
-        intro=intro.replace('。','。<br class="greeting">',1)
     image=f'<a class="cover-link" href="{p["url"]}" aria-label="{title}" tabindex="-1">{COVER}</a>' if feature else ''
     return f'''<article class="panel snippet{' feature' if feature else ''}">{image}
     <div class="copy">{heading(p)}
@@ -159,11 +156,15 @@ def page_url(i):
 def home():
     ordered=sorted(posts,key=lambda p:not p['pin'])
     if not ordered:
-        layout('index.html','','index',section(BLOG,'第一篇手记正在路上。',COVER))
+        welcome=f'''<section class="panel feature">{COVER}
+        <div class="copy"><header><h1>你好，我是 {AUTHOR}</h1></header>
+        <p class="intro">这里记录法律、阅读与日常。</p>
+        <a class="more" href="about.html">关于我</a></div></section>'''
+        layout('index.html','','index',welcome)
         return
     pages=[ordered[i:i+PAGE_SIZE] for i in range(0,len(posts),PAGE_SIZE)]
     for i,group in enumerate(pages,1):
-        content='<h1 class="sr">'+BLOG+'</h1>'+''.join(summary_card(p) for p in group)
+        content='<h1 class="sr">'+BLOG+'</h1>'+''.join(summary_card(p, i==1 and j==0) for j,p in enumerate(group))
         if len(pages)>1:
             links=''.join(f'<a href="{page_url(n)}"'+(' aria-current="page"' if n==i else '')+f'>{n}</a>' for n in range(1,len(pages)+1))
             content+=f'<nav class="pages" aria-label="文章分页">{links}</nav>'
@@ -187,7 +188,6 @@ def article(p,i):
         else: related+='<a class="outline" href="archive.html">全部文章</a>'
     sample='<span class="sample">示例文章</span>' if p['sample'] else ''
     content=f'''<article class="panel article">
-    {COVER if p['slug']=='preface' else ''}
     <div class="copy">{heading(p,True)}
     <div class="prose">{''.join(paragraphs)}</div>
     <div class="end-tags">{taglinks}{sample}</div>
@@ -208,6 +208,10 @@ def timeline(group):
     return html+'</div>'
 
 def indices():
+    if not posts:
+        for key,title in [('archive','时间归档'),('categories','文章分类'),('tags','标签集合')]:
+            layout(key+'.html',title,key,section(title,'暂时还没有文章。','<a class="more" href="index.html">回到首页</a>'))
+        return
     layout('archive.html','时间归档','archive',section('时间归档',f'共 {len(posts)} 篇文章',timeline(posts)))
     for kind,section_id,title,groups,label in [('category','categories','文章分类',categories,'分类'),('tag','tags','标签集合',tags,'标签')]:
         bits=''
@@ -219,15 +223,14 @@ def indices():
             layout(file,name,section_id,section(name,sub,timeline(group)))
         layout(section_id+'.html',title,section_id,section(title,f'共 {len(groups)} 个{label}',f'<div class="all-{kind}">{bits}</div>'))
 def about():
-    law=group_link('category','法学笔记') if "法学笔记" in categories else 'categories.html'
+    browse='<p>可以从<a href="tags.html">标签</a>里挑个感兴趣的话题，也可以沿着<a href="archive.html">时间线</a>读下去。</p>' if posts else ''
     current='<p class="sample-note">本站正在试刊，标为“示例文章”的文字和所附日期用于展示排版。</p>' if any(p['sample'] for p in posts) else ''
     content=f'''<article class="panel article about"><div class="copy">
      <img class="avatar" alt="读书的白熊" src="assets/bear.webp" width="112" height="112">
      <header><h1>关于我</h1></header><div class="prose">
      <p>你好，我是 {AUTHOR}。欢迎来读我的手记。</p>
-     <p>我喜欢法律。看一个案子时，常常想把其中一个事实换掉，再看原先的推理能走到哪一步。这里有一些<a href="{law}">法学笔记</a>，从这些小问题写起。</p>
-     <p>这里还收着几页关于微积分和音乐的笔记。一页从两块仪表讲起，另一页从一段吉他前奏讲起。</p>
-     <p>想随意翻翻的话，可以从<a href="tags.html">标签</a>里挑个喜欢的词，也可以沿着<a href="archive.html">时间线</a>读下去。</p>
+     <p>我喜欢读法律，也读闲书。读到一个案子，常会想，如果只换掉其中一个事实，原来的推理还能走到哪一步？</p>
+     {browse}
      <p class="signature">{AUTHOR} <span><a rel="noreferrer" href="https://github.com/{HANDLE}">@{HANDLE}</a></span></p>
      {current}
      </div></div></article>'''
