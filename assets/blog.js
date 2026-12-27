@@ -6,7 +6,7 @@ const nav = $('#nav'), toggle = $('#toggle');
 function menu(show) {
   nav.classList.toggle('open',show);
   toggle.setAttribute('aria-expanded',String(show));
-  toggle.setAttribute('aria-label',show?'收起菜单':'打开菜单');
+  toggle.setAttribute('aria-label',show?'Close menu':'Open menu');
 }
 toggle.addEventListener('click',()=>menu(!nav.classList.contains('open')));
 document.addEventListener('focusin', ev=>{
@@ -17,7 +17,7 @@ document.addEventListener('click',ev=>{
 });
 function theme(dark) {
   root.dataset.theme=dark?'dark':'light';
-  const label = dark?'日间模式':'夜间模式';
+  const label = dark?'Light mode':'Dark mode';
   for (const btn of all('.theme')) {
     btn.setAttribute('aria-label',label);
     if(btn.querySelector('span')) btn.querySelector('span').textContent=label;
@@ -63,20 +63,21 @@ function highlight(container,text,terms){
 function search(){
   if(!corpus.length){
     results.replaceChildren();
-    statusLine.textContent='暂时还没有文章。';
+    statusLine.textContent='No posts yet.';
     return;
   }
   const terms=query.value.trim().toLowerCase().split(/\s+/u).filter(Boolean);
   const matches=corpus.filter(p=>{
-    const index=[p.title,p.parent,p.cat,p.date,...p.tags,p.body].join(' ').toLowerCase();
+    const index=[p.title,p.parent,p.cat,...(p.aliases||[]),p.date,...p.tags,p.body].join(' ').toLowerCase();
     return terms.every(t=>index.includes(t));
   });
-  statusLine.textContent=terms.length?(matches.length?'找到 '+matches.length+' 篇文章':'没有找到相关文章，试试更短的关键词。'):'全部文章';
+  const count=matches.length;
+  statusLine.textContent=!terms.length?'All posts':count===0?'No results. Try a shorter search.':count===1?'1 result':count+' results';
   results.replaceChildren();
   for(const p of matches){
     const link=document.createElement('a'); link.href=p.url;
     const title=document.createElement('strong'); highlight(title,p.title,terms);
-    link.append(title,node('small',p.date+'　·　'+p.cat+(p.sample?'　·　示例':'')));
+    link.append(title,node('small',p.date+' · '+p.cat+(p.sample?' · Sample':'')));
     if(terms.length){
       const hits=terms.map(t=>p.body.toLowerCase().indexOf(t)).filter(i=>i>=0);
       const start=hits.length?Math.max(0,Math.min(...hits)-16):0;
